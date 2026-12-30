@@ -1,0 +1,47 @@
+name: Build IPA
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Create Xcode project
+        run: |
+          brew install xcodegen
+          cat > project.yml <<'EOF'
+          name: TripTunes
+          targets:
+            TripTunes:
+              type: application
+              platform: iOS
+              deploymentTarget: "17.0"
+              sources: [TripTunesApp.swift]
+              info:
+                path: Info.plist
+                properties:
+                  UILaunchScreen: {}
+                  NSLocationWhenInUseUsageDescription: "موقعك عشان نحسب وقت المشوار"
+                  NSAppleMusicUsageDescription: "مكتبتك عشان نشغل أغاني المشوار"
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.triptunes.app
+                  SWIFT_VERSION: "5.0"
+          EOF
+          xcodegen generate
+
+      - name: Build IPA
+        run: |
+          xcodebuild -project TripTunes.xcodeproj -target TripTunes \
+            -configuration Release -sdk iphoneos \
+            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload
+          cp -R build/Release-iphoneos/TripTunes.app Payload/
+          zip -qr TripTunes.ipa Payload
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: TripTunes
+          path: TripTunes.ipa
